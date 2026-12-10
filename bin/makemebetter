@@ -13,6 +13,7 @@
 #   makemebetter collect [day]       build the redacted digest for a day (default today)
 #   makemebetter remote <path>       also copy data to <path> (e.g. an external SSD)
 #   makemebetter remote --unset      stop copying to a remote
+#   makemebetter pick-remote         choose the remote folder in a folder chooser (zenity)
 #   makemebetter sync                copy data to the remote now
 #   makemebetter path                print the data folder
 #   makemebetter idle on|off         set by the bar widget's idle monitor (3 min without input)
@@ -87,6 +88,27 @@ cmd_review() {
   exec claude "/review-day${day:+ $day}"
 }
 
+# Picking a disk or a folder that holds other files puts the copy in a
+# makemebetter folder inside it; an empty folder or an existing copy is used as is.
+# Exit 3 when the chooser is cancelled.
+cmd_pick_remote() {
+  command -v zenity >/dev/null 2>&1 || { echo "zenity is not installed" >&2; exit 1; }
+  local current start chosen target
+  current="$(mmb_remote)"
+  if [[ -n "$current" && -d "$(dirname "$current")" ]]; then start="$(dirname "$current")/"
+  elif [[ -d "/run/media/$USER" ]]; then start="/run/media/$USER/"
+  else start="$HOME/"; fi
+  chosen="$(zenity --file-selection --directory --title="Copy makemebetter data to which folder?" \
+    --filename="$start" 2>/dev/null)" || exit 3
+  [[ -n "$chosen" ]] || exit 3
+  if [[ -f "$chosen/$MMB_MARKER" || -z "$(ls -A "$chosen" 2>/dev/null)" ]]; then target="$chosen"
+  else target="$chosen/makemebetter"; fi
+  cmd_remote "$target"
+  if command -v notify-send >/dev/null; then
+    notify-send -a makemebetter "Copying to $target" "makemebetter data is copied there whenever it is connected." || true
+  fi
+}
+
 cmd_info() {
   "$SELF" status | jq -r '
     def mins: if . == null then "-" else "\((. / 60) | floor)h\(. % 60 | tostring | if length < 2 then "0" + . else . end)m" end;
@@ -105,6 +127,7 @@ case "${1:-}" in
   install) cmd_install ;;
   uninstall) cmd_uninstall ;;
   remote) shift; mmb_init_data; cmd_remote "$@" ;;
+  pick-remote) mmb_init_data; cmd_pick_remote ;;
   sync) mmb_sync ;;
   path) echo "$MMB_DATA" ;;
   idle)
@@ -128,6 +151,6 @@ case "${1:-}" in
   open-summary)
     shift; day="${1:-$(latest_day)}"; [[ -n "$day" ]] || { echo "No summary yet." >&2; exit 1; }
     valid_day "$day"; exec xdg-open "$MMB_DATA/summaries/$day.md" ;;
-  help | -h | --help) sed -n '2,19p' "$SELF" | sed 's/^# \{0,1\}//' ;;
-  *) sed -n '2,19p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  help | -h | --help) sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

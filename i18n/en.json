@@ -35,10 +35,16 @@
   "action.summarizeNowHint": "Write a summary of today so far (the midnight run replaces it)",
   "action.summarizing": "Summarizing…",
   "action.sync": "Copy now",
+  "action.chooseRemote": "Copy to a folder…",
+  "action.changeRemote": "Change folder…",
+  "action.remoteHint": "Choose where to keep a copy of your data, such as an external disk. Picking a disk puts the copy in a makemebetter folder on it.",
+  "action.unsetRemote": "Stop copying",
+  "action.unsetRemoteHint": "Stop copying to this folder. The copy already there is kept.",
 
   "message.installed": "Recording started.",
   "message.summarizing": "Writing today's summary. This takes about a minute.",
   "message.synced": "Copied.",
+  "message.remoteUnset": "No longer copying. The copy already there is kept.",
 
   "remote.none": "Data stays on this machine.",
   "remote.ok": "Copied to %1, %2",

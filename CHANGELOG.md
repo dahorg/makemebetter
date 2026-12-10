@@ -8,6 +8,16 @@ same pull request. After it is merged, tag the merge commit `vX.Y.Z` and push
 the tag. The Release workflow checks the tag against the manifest and
 publishes a GitHub release with that section as notes.
 
+## 0.2.0 (2026-12-10)
+
+### Added
+
+- Choose the folder to copy your data to from the card: **Copy to a folder…**
+  (or **Change folder…**) opens a folder chooser (zenity), and **Stop copying**
+  turns the copy off and keeps what is already there. Picking a disk, or any
+  folder with other files in it, puts the copy in a `makemebetter` folder
+  inside it (`makemebetter pick-remote`).
+
 ## 0.1.0 (2026-12-10)
 
 First release.
