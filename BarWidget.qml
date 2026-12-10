@@ -88,6 +88,22 @@ Ui.BarWidget {
     Quickshell.execDetached([root.helper, "open-summary", String(day)])
   }
 
+  // Window classes like com.mitchellh.ghostty read better as the app's own name.
+  function appName(cls) {
+    var id = String(cls || "")
+    try {
+      var entry = DesktopEntries.heuristicLookup(id)
+      if (entry && entry.name) return String(entry.name)
+    } catch (error) {}
+    var parts = id.split(".")
+    return parts[parts.length - 1] || id
+  }
+
+  // /run/media/<user>/SSD/makemebetter reads better as SSD/makemebetter.
+  function shortPath(path) {
+    return String(path || "").replace(/^\/run\/media\/[^\/]+\//, "").replace(/^\/media\/[^\/]+\//, "")
+  }
+
   function duration(minutes) {
     var m = Math.max(0, Math.floor(Number(minutes || 0)))
     var h = Math.floor(m / 60)
@@ -199,21 +215,11 @@ Ui.BarWidget {
     owner: root
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(380))
-    contentHeight: popup.cappedContentHeight(column.implicitHeight)
-
-    // Scrolls when the card is taller than the screen allows.
-    Flickable {
-      id: scroller
-      anchors.fill: parent
-      contentWidth: width
-      contentHeight: column.implicitHeight
-      clip: true
-      boundsBehavior: Flickable.StopAtBounds
-      interactive: contentHeight > height
+    contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Column {
       id: column
-      width: scroller.width
+      width: parent.width
       spacing: Style.space(8)
 
       Label {
@@ -257,7 +263,7 @@ Ui.BarWidget {
       Hint {
         visible: (root.today.topApps || []).length > 0
         text: (root.today.topApps || []).map(function(a) {
-          return strings.t("today.app").arg(String(a.app)).arg(root.duration(a.minutes))
+          return strings.t("today.app").arg(root.appName(a.app)).arg(root.duration(a.minutes))
         }).join("  ·  ")
       }
 
@@ -275,7 +281,7 @@ Ui.BarWidget {
       Label {
         visible: !!root.latest && String(root.latest.brief || "") !== ""
         text: root.latest ? String(root.latest.brief || "") : ""
-        maximumLineCount: 7
+        maximumLineCount: 4
         elide: Text.ElideRight
       }
 
@@ -354,21 +360,32 @@ Ui.BarWidget {
       // --------------------------------------------------------- footer --
       Ui.PanelSeparator { width: parent.width; foreground: Commons.Color.popups.text }
 
-      Hint {
-        text: !root.remote ? strings.t("remote.none")
-          : root.remote.reachable ? strings.t("remote.ok").arg(String(root.remote.path)).arg(root.relativeTime(root.remote.lastSync))
-          : strings.t("remote.missing").arg(String(root.remote.path))
-      }
-      Hint {
-        text: strings.tn("backlog.open", Number(root.status.backlogOpen || 0))
-          .arg(Commons.I18n.formatNumber(Number(root.status.backlogOpen || 0)))
-      }
-      Ui.Button {
-        visible: !!root.remote && root.remote.reachable === true
-        text: strings.t("action.sync")
-        foreground: Commons.Color.popups.text
-        fontSize: Style.font.bodySmall
-        onClicked: root.act(["sync"], strings.t("message.synced"))
+      // Copy status with its button beside it, so the footer stays short.
+      Item {
+        width: parent.width
+        height: Math.max(remoteHint.implicitHeight, syncButton.visible ? syncButton.implicitHeight : 0)
+
+        Hint {
+          id: remoteHint
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          width: parent.width - (syncButton.visible ? syncButton.width + Style.space(8) : 0)
+          text: (!root.remote ? strings.t("remote.none")
+            : root.remote.reachable ? strings.t("remote.ok").arg(root.shortPath(root.remote.path)).arg(root.relativeTime(root.remote.lastSync))
+            : strings.t("remote.missing").arg(root.shortPath(root.remote.path)))
+            + "  ·  " + strings.tn("backlog.open", Number(root.status.backlogOpen || 0))
+              .arg(Commons.I18n.formatNumber(Number(root.status.backlogOpen || 0)))
+        }
+        Ui.Button {
+          id: syncButton
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          visible: !!root.remote && root.remote.reachable === true
+          text: strings.t("action.sync")
+          foreground: Commons.Color.popups.text
+          fontSize: Style.font.bodySmall
+          onClicked: root.act(["sync"], strings.t("message.synced"))
+        }
       }
 
       Label {
@@ -377,7 +394,6 @@ Ui.BarWidget {
         color: Commons.Color.accent
         font.pixelSize: Style.font.bodySmall
       }
-    }
     }
   }
 
