@@ -1,0 +1,12 @@
+[Unit]
+Description=makemebetter: summarize the day at midnight
+
+[Timer]
+OnCalendar=*-*-* 00:00:30
+# Hourly catch-up: cheap when nothing is missing, and picks up days missed
+# because the laptop was asleep or the data disk was unplugged at midnight.
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

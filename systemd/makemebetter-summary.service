@@ -1,0 +1,9 @@
+[Unit]
+Description=makemebetter: build yesterday's activity digest and summary
+
+[Service]
+Type=oneshot
+ExecStart=@CODE@/bin/summarize-day.sh
+Environment=PATH=@PATH@
+
+TimeoutStartSec=20min

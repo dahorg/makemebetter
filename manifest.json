@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.dahorg.makemebetter",
+  "name": "makemebetter",
+  "version": "0.1.0",
+  "author": "dahorg",
+  "license": "MIT",
+  "homepage": "https://github.com/dahorg/makemebetter",
+  "icon": "󱍄",
+  "description": "Records what you do during the day (focused windows, Claude Code prompts, shell commands, git commits), writes a summary at midnight with Claude, and opens a review that turns repeated work into skills and automations.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "makemebetter",
+    "description": "Today's activity, the latest daily summary and its improvement ideas, and a button to review it with Claude.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

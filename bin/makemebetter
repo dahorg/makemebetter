@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# makemebetter — daily activity digest, summary and review.
+#
+#   makemebetter status              state as JSON (what the bar panel shows)
+#   makemebetter info                the same, readable
+#   makemebetter install             install and start the systemd user units
+#   makemebetter uninstall           stop and remove them (data is kept)
+#   makemebetter summarize [day]     summarize a day (default: catch up on missing days)
+#   makemebetter summarize-now       summarize today so far, in the background
+#   makemebetter review [day]        open Claude in this folder with /review-day
+#   makemebetter review-terminal [day]   the same, in a new terminal window
+#   makemebetter open-summary [day]  open a summary (default: latest) in your editor
+#   makemebetter collect [day]       build the redacted digest for a day (default today)
+#   makemebetter remote <path>       also copy data to <path> (e.g. an external SSD)
+#   makemebetter remote --unset      stop copying to a remote
+#   makemebetter sync                copy data to the remote now
+#   makemebetter path                print the data folder
+#   makemebetter idle on|off         set by the bar widget's idle monitor (3 min without input)
+set -euo pipefail
+SELF="$(readlink -f "$0")"
+BIN="$(dirname "$SELF")"
+# shellcheck source=bin/common.sh
+source "$BIN/common.sh"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNITS=(makemebetter-window.service makemebetter-summary.service makemebetter-summary.timer)
+
+valid_day() { [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Not a date (YYYY-MM-DD): $1" >&2; exit 1; }; }
+
+latest_day() {
+  local f day=""
+  for f in "$MMB_DATA"/summaries/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do
+    [[ -e "$f" ]] && day="$(basename "$f" .md)"
+  done
+  [[ -n "$day" ]] && echo "$day"
+  return 0
+}
+
+cmd_install() {
+  local claude_bin svc_path f
+  claude_bin="$(command -v claude)" || { echo "claude is not on PATH" >&2; exit 1; }
+  for dep in jq rsync python3 hyprctl; do command -v "$dep" >/dev/null || { echo "missing: $dep" >&2; exit 1; }; done
+  svc_path="$(dirname "$claude_bin"):$(dirname "$(command -v python3)"):/usr/local/bin:/usr/bin:/bin"
+  mkdir -p "$UNIT_DIR"
+  for f in "$MMB_CODE"/systemd/*; do
+    sed -e "s|@CODE@|$MMB_CODE|g" -e "s|@PATH@|$svc_path|g" "$f" >"$UNIT_DIR/$(basename "$f")"
+  done
+  mmb_init_data
+  systemctl --user daemon-reload
+  systemctl --user enable --now makemebetter-window.service makemebetter-summary.timer
+  echo "Installed. Recording to $MMB_DATA; summaries at 00:00."
+}
+
+cmd_uninstall() {
+  systemctl --user disable --now makemebetter-window.service makemebetter-summary.timer 2>/dev/null || true
+  for u in "${UNITS[@]}"; do rm -f "$UNIT_DIR/$u"; done
+  systemctl --user daemon-reload
+  echo "Removed the systemd units. Data in $MMB_DATA (and on the remote) is kept."
+}
+
+cmd_remote() {
+  local target="${1:?usage: makemebetter remote <path> | --unset}"
+  if [[ "$target" == "--unset" ]]; then
+    mmb_config_set remote ""
+    echo "Remote removed. The copy already there is left as it is."
+    return
+  fi
+  target="$(realpath -m "$target")"
+  case "$target/" in
+    "$MMB_CODE"/*) echo "Refusing: the remote must be outside the code folder." >&2; exit 1 ;;
+  esac
+  if [[ ! -f "$target/$MMB_MARKER" ]]; then
+    if [[ -d "$target" && -n "$(ls -A "$target")" ]]; then
+      echo "Refusing: $target exists, is not empty and is not a makemebetter copy." >&2; exit 1
+    fi
+    mkdir -p "$target"
+    cp "$MMB_DATA/$MMB_MARKER" "$target/"
+  fi
+  mmb_config_set remote "$target"
+  echo "Remote set to $target (saved in $MMB_CONFIG)"
+  mmb_sync && echo "Synced."
+}
+
+cmd_review() {
+  local day="${1:-}"
+  [[ -n "$day" ]] && valid_day "$day"
+  cd "$MMB_CODE"
+  exec claude "/review-day${day:+ $day}"
+}
+
+cmd_info() {
+  "$SELF" status | jq -r '
+    def mins: if . == null then "-" else "\((. / 60) | floor)h\(. % 60 | tostring | if length < 2 then "0" + . else . end)m" end;
+    "Data:      \(.data)",
+    "Installed: \(.installed)  (tracker \(.tracker)\(if .summarizing then ", summarizing now" else "" end))",
+    "Today:     \(.today.activeMinutes | mins) active, \(.today.claude.sessions) Claude sessions, \(.today.shellCommands) shell commands, \(.today.commits) commits",
+    "Top apps:  \([.today.topApps[] | "\(.app) \(.minutes | mins)"] | join(", "))",
+    "Latest:    \(if .latest then "\(.latest.day), \(.latest.candidateCount) ideas, \(if .latest.reviewed then "reviewed" else "NOT reviewed" end)" else "no summary yet" end)",
+    "Backlog:   \(.backlogOpen) open",
+    "Remote:    \(if .remote then "\(.remote.path) (\(if .remote.reachable then "reachable" else "not reachable" end))" else "none" end)"'
+}
+
+case "${1:-}" in
+  status) mmb_init_data; exec python3 -I "$BIN/status.py" ;;
+  info) cmd_info ;;
+  install) cmd_install ;;
+  uninstall) cmd_uninstall ;;
+  remote) shift; mmb_init_data; cmd_remote "$@" ;;
+  sync) mmb_sync ;;
+  path) echo "$MMB_DATA" ;;
+  idle)
+    case "${2:-}" in
+      on) mkdir -p "$(dirname "$MMB_IDLE_FLAG")" && touch "$MMB_IDLE_FLAG" ;;
+      off) rm -f "$MMB_IDLE_FLAG" ;;
+      *) echo "usage: makemebetter idle on|off" >&2; exit 1 ;;
+    esac ;;
+  collect) shift; [[ $# -gt 0 ]] && valid_day "$1"; mmb_init_data; exec python3 -I "$BIN/collect_day.py" "$@" ;;
+  summarize) shift; [[ $# -gt 0 ]] && valid_day "$1"; exec "$BIN/summarize-day.sh" "$@" ;;
+  summarize-now)
+    if systemctl --user is-active --quiet makemebetter-manual.service makemebetter-summary.service; then
+      echo "A summary is already being written." >&2; exit 1
+    fi
+    exec systemd-run --user --quiet --collect --unit=makemebetter-manual \
+      --setenv=PATH="$PATH" "$BIN/summarize-day.sh" "$(date +%F)" ;;
+  review) shift; cmd_review "$@" ;;
+  review-terminal)
+    shift; [[ $# -gt 0 ]] && valid_day "$1"
+    exec xdg-terminal-exec --app-id=makemebetter.review -- "$SELF" review "$@" ;;
+  open-summary)
+    shift; day="${1:-$(latest_day)}"; [[ -n "$day" ]] || { echo "No summary yet." >&2; exit 1; }
+    valid_day "$day"; exec xdg-open "$MMB_DATA/summaries/$day.md" ;;
+  help | -h | --help) sed -n '2,19p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,19p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

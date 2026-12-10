@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# Collected activity data: never commit.
+/data/
