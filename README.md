@@ -21,6 +21,7 @@ Requires Omarchy 4.5 or newer and Claude Code.
 | `jq`, `rsync` | the helper script, copying to a remote | ship with Omarchy |
 | `hyprctl` | recording the focused window | ships with Omarchy |
 | `systemd` (user instance) | the recorder and the midnight timer | ships with Omarchy |
+| `zenity` (optional) | the folder chooser for the external copy | `omarchy pkg add zenity` |
 
 ## Install
 
@@ -49,7 +50,10 @@ systemd user units:
 * `makemebetter-summary.timer` writes the summary at 00:00. It also runs hourly to
   catch up on days missed while the laptop was asleep or off, up to 7 days back.
 
-Optionally, copy your data to an external disk as well:
+Optionally, copy your data to an external disk as well: click **Copy to a
+folder…** at the bottom of the card and pick the disk. Picking a disk, or any
+folder with other files in it, puts the copy in a `makemebetter` folder inside
+it; an empty folder or an earlier copy is used as it is. Or from the command line:
 
 ```bash
 bin/makemebetter remote /run/media/$USER/SSD/makemebetter
@@ -62,7 +66,7 @@ bin/makemebetter remote /run/media/$USER/SSD/makemebetter
 | Bar icon | Left-click opens the card; middle-click starts a review of the latest summary. A dot means a summary is waiting to be reviewed (red: setup unfinished). The icon turns urgent if the recorder has stopped. |
 | Card → Today | Time at the screen, Claude sessions, shell commands, commits, and the apps you spent the most time in. |
 | Card → Summary | The latest summary's "day in brief" and its improvement ideas, with **Review with Claude**, **Open summary** and **Summarize today** (a summary of today so far; the midnight run replaces it). |
-| Card → footer | Whether the remote copy is up to date, and how many ideas are in the backlog. |
+| Card → footer | Whether the remote copy is up to date and how many ideas are in the backlog, with **Copy now**, **Change folder…** (choose where the copy goes) and **Stop copying** (the copy already there is kept). |
 
 **Review with Claude** opens a terminal running Claude in this folder with
 `/review-day`. It starts with a short recap, then goes through the ideas one at a
@@ -83,6 +87,8 @@ bin/makemebetter status | jq       # the same, as JSON
 bin/makemebetter summarize 2026-12-09
 bin/makemebetter review            # Claude with /review-day, in this terminal
 bin/makemebetter collect           # today's redacted digest, without Claude
+bin/makemebetter remote <folder>   # copy data to <folder>; --unset to stop
+bin/makemebetter pick-remote       # the same, with a folder chooser
 ```
 
 ## Your data

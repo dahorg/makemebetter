@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -220,6 +221,7 @@ def main() -> None:
         "unreviewedCount": unreviewed,
         "backlogOpen": backlog_open(),
         "remote": remote_info(),
+        "folderPicker": shutil.which("zenity") is not None,
     }
     json.dump(status, sys.stdout)
     print()

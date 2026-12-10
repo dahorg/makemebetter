@@ -76,6 +76,18 @@ Ui.BarWidget {
     })
   }
 
+  // The folder chooser is its own window: close the card so it isn't in the way.
+  // Exit 3 means the chooser was cancelled.
+  function pickRemote() {
+    root.popupOpen = false
+    root.message = ""
+    runHelper(["pick-remote"], function(ok, out, err, code) {
+      if (!ok && code !== 3)
+        root.message = strings.t("error.action").arg(String(err || "").trim().split("\n").pop())
+      root.refresh()
+    })
+  }
+
   // Terminals and editors are detached so a shell restart doesn't close them.
   function review() {
     if (!root.latest) return
@@ -360,31 +372,40 @@ Ui.BarWidget {
       // --------------------------------------------------------- footer --
       Ui.PanelSeparator { width: parent.width; foreground: Commons.Color.popups.text }
 
-      // Copy status with its button beside it, so the footer stays short.
-      Item {
-        width: parent.width
-        height: Math.max(remoteHint.implicitHeight, syncButton.visible ? syncButton.implicitHeight : 0)
+      Hint {
+        text: (!root.remote ? strings.t("remote.none")
+          : root.remote.reachable ? strings.t("remote.ok").arg(root.shortPath(root.remote.path)).arg(root.relativeTime(root.remote.lastSync))
+          : strings.t("remote.missing").arg(root.shortPath(root.remote.path)))
+          + "  ·  " + strings.tn("backlog.open", Number(root.status.backlogOpen || 0))
+            .arg(Commons.I18n.formatNumber(Number(root.status.backlogOpen || 0)))
+      }
 
-        Hint {
-          id: remoteHint
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          width: parent.width - (syncButton.visible ? syncButton.width + Style.space(8) : 0)
-          text: (!root.remote ? strings.t("remote.none")
-            : root.remote.reachable ? strings.t("remote.ok").arg(root.shortPath(root.remote.path)).arg(root.relativeTime(root.remote.lastSync))
-            : strings.t("remote.missing").arg(root.shortPath(root.remote.path)))
-            + "  ·  " + strings.tn("backlog.open", Number(root.status.backlogOpen || 0))
-              .arg(Commons.I18n.formatNumber(Number(root.status.backlogOpen || 0)))
-        }
+      Flow {
+        width: parent.width
+        spacing: Style.space(6)
+
         Ui.Button {
-          id: syncButton
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
           visible: !!root.remote && root.remote.reachable === true
           text: strings.t("action.sync")
           foreground: Commons.Color.popups.text
           fontSize: Style.font.bodySmall
           onClicked: root.act(["sync"], strings.t("message.synced"))
+        }
+        Ui.Button {
+          visible: root.status.folderPicker === true
+          text: root.remote ? strings.t("action.changeRemote") : strings.t("action.chooseRemote")
+          tooltipText: strings.t("action.remoteHint")
+          foreground: Commons.Color.popups.text
+          fontSize: Style.font.bodySmall
+          onClicked: root.pickRemote()
+        }
+        Ui.Button {
+          visible: !!root.remote
+          text: strings.t("action.unsetRemote")
+          tooltipText: strings.t("action.unsetRemoteHint")
+          foreground: Commons.Color.popups.text
+          fontSize: Style.font.bodySmall
+          onClicked: root.act(["remote", "--unset"], strings.t("message.remoteUnset"))
         }
       }
 
@@ -431,7 +452,7 @@ Ui.BarWidget {
         var stdoutText = out.text
         var stderrText = err.text
         Qt.callLater(function() {
-          if (typeof callback === "function") callback(exitCode === 0, stdoutText, stderrText)
+          if (typeof callback === "function") callback(exitCode === 0, stdoutText, stderrText, exitCode)
           proc.destroy()
         })
       }
