@@ -1,0 +1,57 @@
+name: Release
+
+# Push a tag vX.Y.Z on a commit whose manifest.json has version X.Y.Z, and this
+# publishes a GitHub release with that version's CHANGELOG.md section as notes.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish a release for
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Lint the helper
+        run: shellcheck bin/makemebetter bin/*.sh .github/scripts/*.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          version=$(jq -r .version manifest.json)
+          title="$(jq -r .name manifest.json) $version"
+
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match manifest.json version $version"
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists, leaving it untouched"
+            exit 0
+          fi
+
+          notes=$(mktemp)
+          .github/scripts/release-notes.sh "$version" > "$notes"
+
+          release_args=()
+          if [[ $version == *-* ]]; then
+            release_args+=(--prerelease)
+          fi
+          gh release create "$TAG" --title "$title" --notes-file "$notes" "${release_args[@]}"

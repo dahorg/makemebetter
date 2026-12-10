@@ -36,8 +36,8 @@ ln -s ~/dev/makemebetter ~/.config/omarchy/plugins/io.github.dahorg.makemebetter
 omarchy bar put io.github.dahorg.makemebetter --section right
 ```
 
-The shell doesn't watch files behind a symlink, so after changing a checkout run
-`omarchy-shell shell reloadPlugins`.
+The shell doesn't watch files behind a symlink, and a plugin reload can keep
+the old QML, so after changing a checkout run `omarchy restart shell`.
 
 ## First-time setup
 

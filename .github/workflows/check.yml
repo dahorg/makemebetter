@@ -1,0 +1,33 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Lint the helper
+        run: shellcheck bin/makemebetter bin/*.sh .github/scripts/*.sh
+      - name: Compile the Python helpers
+        run: python3 -m py_compile bin/collect_day.py bin/status.py
+      - name: Validate the JSON files
+        run: |
+          set -euo pipefail
+          for file in manifest.json i18n/*.json; do jq empty "$file"; done
+      - name: Version is semver and in the changelog
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version manifest.json)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error file=manifest.json::version $version is not semver (X.Y.Z or X.Y.Z-rc.N)"
+            exit 1
+          fi
+          .github/scripts/release-notes.sh "$version" >/dev/null \
+            || { echo "::error file=CHANGELOG.md::add a '## $version' section"; exit 1; }

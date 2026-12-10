@@ -10,7 +10,7 @@
 # Days with no activity are skipped. After a failure the timer retries with backoff
 # (1, 2, 4, 8… hours) and notifies only on the first failure of a day.
 set -euo pipefail
-# shellcheck source=common.sh
+# shellcheck source=bin/common.sh
 source "$(dirname "$0")/common.sh"
 MODEL="${MAKEMEBETTER_MODEL:-sonnet}"
 STATE="$MMB_DATA/.state"

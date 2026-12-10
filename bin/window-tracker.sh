@@ -4,7 +4,7 @@
 # Writes "locked" while hyprlock runs, and "idle" when no window has focus or the bar
 # widget's idle monitor has seen no keyboard or mouse input for 3 minutes.
 set -u
-# shellcheck source=common.sh
+# shellcheck source=bin/common.sh
 source "$(dirname "$0")/common.sh"
 
 INTERVAL="${MAKEMEBETTER_INTERVAL:-60}"

@@ -8,10 +8,13 @@
 # Data never lives in the code folder: it may be published, and the Omarchy shell
 # reloads a plugin whenever any file under its folder changes.
 
+# Read by the scripts that source this file.
+# shellcheck disable=SC2034
 MMB_CODE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 MMB_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/makemebetter/config.json"
 MMB_MARKER="makemebetter.repo"
 # Present while the bar widget's idle monitor sees no input (see BarWidget.qml).
+# shellcheck disable=SC2034
 MMB_IDLE_FLAG="${XDG_RUNTIME_DIR:-/tmp}/makemebetter/idle"
 
 mmb_config_get() {
