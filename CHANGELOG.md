@@ -1,12 +1,16 @@
 # Changelog
 
 Versions follow [Semantic Versioning](https://semver.org). The version is set
-in `manifest.json` only; the helper and the bar widget read it from there.
+in `manifest.json`; the helper and the bar widget read it from there.
 
-To release: bump `version` in `manifest.json` and add its section here in the
-same pull request. After it is merged, tag the merge commit `vX.Y.Z` and push
-the tag. The Release workflow checks the tag against the manifest and
-publishes a GitHub release with that section as notes.
+Releases are made by release-please. On every push to main it keeps a release
+pull request open that bumps the version in `manifest.json` and `version.txt`
+and adds a section here from the conventional commits since the last release
+(`feat:` under Added, `fix:` under Fixed, `perf:` under Changed). Edit the
+wording in that pull request just before merging it: a new push to main
+regenerates it. Merging it tags `vX.Y.Z` and publishes the GitHub release.
+After that, run `omarchy plugin update io.github.dahorg.makemebetter` to
+update the installed plugin.
 
 ## 0.2.0 (2026-12-10)
 
