@@ -12,6 +12,14 @@ regenerates it. Merging it tags `vX.Y.Z` and publishes the GitHub release.
 After that, run `omarchy plugin update io.github.dahorg.makemebetter` to
 update the installed plugin.
 
+## [0.2.1](https://github.com/dahorg/makemebetter/compare/v0.2.0...v0.2.1) (2026-12-17)
+
+
+### Fixed
+
+* **summary:** find claude when the unit PATH is stale ([a093e79](https://github.com/dahorg/makemebetter/commit/a093e79bd02a3a65582c63e14ee8a42ef33d1c6e))
+* **summary:** find claude when the unit PATH is stale ([c5236ad](https://github.com/dahorg/makemebetter/commit/c5236ada5e2be2b473a6396e12201220de5963e4))
+
 ## 0.2.0 (2026-12-10)
 
 ### Added
