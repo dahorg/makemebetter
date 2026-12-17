@@ -73,3 +73,20 @@ mmb_sync() {
   rsync -rt --modify-window=2 --exclude='.*' "$MMB_DATA"/ "$remote"/ &&
     date +%s >"$MMB_DATA/.last-sync"
 }
+
+# Print the path of the claude CLI. The systemd units get the PATH from install time,
+# which goes stale when claude moves (e.g. a wrapper folder disappears, or it is
+# reinstalled through mise), so fall back to the usual install locations.
+mmb_find_claude() {
+  local c
+  c="$(command -v claude 2>/dev/null)" && { echo "$c"; return 0; }
+  for c in "$HOME/.local/bin/claude" \
+           "${XDG_DATA_HOME:-$HOME/.local/share}/mise/installs/claude/latest/claude" \
+           "$HOME/.claude/local/claude"; do
+    [[ -x "$c" ]] && { echo "$c"; return 0; }
+  done
+  if command -v mise >/dev/null 2>&1 && c="$(mise which claude 2>/dev/null)" && [[ -x "$c" ]]; then
+    echo "$c"; return 0
+  fi
+  return 1
+}

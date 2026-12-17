@@ -38,7 +38,7 @@ latest_day() {
 
 cmd_install() {
   local claude_bin svc_path f
-  claude_bin="$(command -v claude)" || { echo "claude is not on PATH" >&2; exit 1; }
+  claude_bin="$(mmb_find_claude)" || { echo "claude not found (not on PATH, nor in the usual install folders)" >&2; exit 1; }
   for dep in jq rsync python3 hyprctl; do command -v "$dep" >/dev/null || { echo "missing: $dep" >&2; exit 1; }; done
   svc_path="$(dirname "$claude_bin"):$(dirname "$(command -v python3)"):/usr/local/bin:/usr/bin:/bin"
   mkdir -p "$UNIT_DIR"
