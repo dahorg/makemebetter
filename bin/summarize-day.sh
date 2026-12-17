@@ -20,6 +20,17 @@ notify() { command -v notify-send >/dev/null && notify-send -a makemebetter "$@"
 mmb_init_data
 mkdir -p "$STATE"
 
+if ! CLAUDE="$(mmb_find_claude)"; then
+  echo "Cannot find the claude CLI (not on PATH: $PATH, nor in the usual install folders)." >&2
+  # Notify once, not on every hourly retry.
+  if [[ ! -f "$STATE/no-claude" ]]; then
+    notify -u critical "Daily summary failed" "The claude CLI was not found. Run: makemebetter install"
+    touch "$STATE/no-claude"
+  fi
+  exit 1
+fi
+rm -f "$STATE/no-claude"
+
 # One summarizer at a time (timer, "Summarize today" and the command line share the lock).
 exec 9>"$STATE/summarize.lock"
 if ! flock -n 9; then
@@ -55,7 +66,7 @@ summarize() { # day, interactive(0|1)
   if (( rc == 0 )); then
     tmp="$(mktemp "$STATE/summary-$day.XXXX")"
     # No tools, no MCP servers, no saved session: the model only reads the digest on stdin.
-    if claude -p "$(cat "$MMB_CODE/prompts/summarize.md")" \
+    if "$CLAUDE" -p "$(cat "$MMB_CODE/prompts/summarize.md")" \
         --model "$MODEL" --tools "" --strict-mcp-config --no-session-persistence \
         <"$digest" >"$tmp" && [[ -s "$tmp" ]]; then
       {
